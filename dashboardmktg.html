@@ -1,0 +1,883 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Volt Ecuador - Simulador Estratégico Corporativo</title>
+    <script src="https://cdn.jsdelivr.net/npm/lucide@0.321.0/dist/umd/lucide.min.js"></script>
+    <style>
+        :root {
+            --bg-main: #f1f5f9;
+            --bg-card: #ffffff;
+            --primary: #0f172a;
+            --primary-light: #1e293b;
+            --accent: #2563eb;
+            --accent-hover: #1d4ed8;
+            --border: #cbd5e1;
+            --text: #334155;
+            --text-dark: #0f172a;
+            --text-muted: #64748b;
+            
+            --success: #166534;
+            --success-bg: #dcfce7;
+            --warning: #854d0e;
+            --warning-bg: #fef9c3;
+            --danger: #991b1b;
+            --danger-bg: #fee2e2;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        body { background-color: var(--bg-main); color: var(--text); display: flex; height: 100vh; overflow: hidden; }
+
+        /* Sidebar */
+        .sidebar { width: 280px; background-color: var(--primary); color: #ffffff; display: flex; flex-direction: column; border-right: 1px solid var(--border); }
+        .sidebar-header { padding: 24px; border-bottom: 1px solid var(--primary-light); }
+        .sidebar-header h2 { font-size: 20px; font-weight: 700; color: #fff; letter-spacing: 0.5px; }
+        .sidebar-header p { font-size: 11px; color: var(--text-muted); text-transform: uppercase; margin-top: 4px; }
+        .nav-menu { list-style: none; padding: 16px 0; flex: 1; overflow-y: auto; }
+        .nav-item { padding: 14px 24px; cursor: pointer; display: flex; align-items: center; gap: 12px; font-size: 14px; font-weight: 500; color: #94a3b8; transition: all 0.2s; }
+        .nav-item:hover { background-color: var(--primary-light); color: #fff; }
+        .nav-item.active { background-color: var(--accent); color: #fff; }
+
+        /* Main Area */
+        .main-container { flex: 1; display: flex; flex-direction: column; overflow: hidden; }
+        .top-navbar { height: 64px; background-color: #fff; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; padding: 0 32px; }
+        .top-navbar h1 { font-size: 18px; font-weight: 600; color: var(--text-dark); }
+        .workspace { flex: 1; padding: 32px; overflow-y: auto; }
+        
+        .tab-panel { display: none; }
+        .tab-panel.active { display: block; }
+
+        /* Sub-navigation for Matrices */
+        .subnav { display: flex; gap: 8px; border-bottom: 1px solid var(--border); margin-bottom: 24px; padding-bottom: 8px; overflow-x: auto; white-space: nowrap; }
+        .subnav-item { padding: 8px 16px; cursor: pointer; font-size: 13px; font-weight: 600; background: #e2e8f0; border-radius: 4px; color: var(--text); border: none; transition: all 0.2s; }
+        .subnav-item:hover { background: #cbd5e1; }
+        .subnav-item.active { background: var(--accent); color: #fff; }
+        .sub-panel { display: none; }
+        .sub-panel.active { display: block; }
+
+        /* Grid Layouts */
+        .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 24px; }
+        .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; }
+        .card { background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 24px; margin-bottom: 24px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+        .card-title { font-size: 14px; font-weight: 700; text-transform: uppercase; color: var(--text-dark); margin-bottom: 16px; border-bottom: 2px solid var(--bg-main); padding-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
+
+        /* Interpretations Boxes */
+        .interpretation-box { margin-top: 16px; padding: 14px; background-color: #f8fafc; border-left: 4px solid var(--accent); font-size: 13px; color: var(--text); line-height: 1.5; border-radius: 0 6px 6px 0; }
+        .interpretation-box strong { color: var(--text-dark); }
+
+        /* Tables & Inputs */
+        table { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 12px; }
+        th { background-color: #f8fafc; color: var(--text-dark); font-weight: 600; padding: 10px; border: 1px solid var(--border); text-align: left; }
+        td { padding: 8px 10px; border: 1px solid var(--border); background-color: #fff; }
+        input, select, textarea { width: 100%; border: 1px solid var(--border); border-radius: 4px; padding: 6px 10px; font-size: 13px; color: var(--text-dark); background: #fff; }
+        input[type="number"] { text-align: right; }
+        input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); background: #f8fafc; }
+        .bg-calc { background-color: #f8fafc; font-weight: 600; text-align: right; }
+        .bg-total { background-color: #e2e8f0; font-weight: 700; text-align: right; font-size: 14px; }
+
+        /* KPI Semaphores */
+        .kpi-container { display: flex; flex-direction: column; gap: 4px; }
+        .semaphore { display: inline-block; padding: 4px 12px; border-radius: 12px; font-size: 11px; font-weight: 700; text-transform: uppercase; text-align: center; margin-top: 8px; }
+        .semaphore.green { background-color: var(--success-bg); color: var(--success); }
+        .semaphore.yellow { background-color: var(--warning-bg); color: var(--warning); }
+        .semaphore.red { background-color: var(--danger-bg); color: var(--danger); }
+
+        /* Profiles & Reports */
+        .profile-box { border: 1px solid var(--border); border-radius: 6px; padding: 16px; background: #f8fafc; display: flex; align-items: center; gap: 16px; }
+        .profile-avatar { width: 48px; height: 48px; background: var(--primary); color: #fff; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 18px; }
+        .report-text { font-size: 14px; line-height: 1.6; color: var(--text); background: #fafafa; border-left: 4px solid var(--accent); padding: 16px; border-radius: 0 4px 4px 0; }
+
+        /* POA Table Container Scroll */
+        .poa-container { overflow-x: auto; max-width: 100%; }
+
+        /* Toast Notifications */
+        .toast-container { position: fixed; bottom: 24px; right: 24px; z-index: 9999; display: flex; flex-direction: column; gap: 8px; }
+        .toast { background: #0f172a; color: #fff; padding: 14px 20px; border-radius: 6px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); font-size: 13px; display: flex; align-items: center; gap: 10px; animation: slideIn 0.2s ease forwards; }
+        @keyframes slideIn { from { transform: translateY(100%); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+    </style>
+</head>
+<body>
+
+    <!-- SIDEBAR -->
+    <div class="sidebar">
+        <div class="sidebar-header">
+            <h2>VOLT ECUADOR</h2>
+            <p>Plataforma de Simulación v3.0</p>
+        </div>
+        <ul class="nav-menu">
+            <li class="nav-item active" onclick="navigate('tab-identidad')"><i data-lucide="info"></i> Identidad y Contexto</li>
+            <li class="nav-item" onclick="navigate('tab-diagnostico')"><i data-lucide="trending-up"></i> Diagnóstico Operativo</li>
+            <li class="nav-item" onclick="navigate('tab-matrices')"><i data-lucide="grid"></i> MATRICES</li>
+            <li class="nav-item" onclick="navigate('tab-kpis')"><i data-lucide="activity"></i> Panel de KPIs Global</li>
+            <li class="nav-item" onclick="navigate('tab-poa')"><i data-lucide="calendar"></i> Plan Operativo Anual</li>
+            <li class="nav-item" onclick="navigate('tab-conclusiones')"><i data-lucide="file-text"></i> Conclusiones de la Empresa</li>
+            <li class="nav-item" onclick="navigate('tab-consultores')"><i data-lucide="users"></i> Consultores de Marketing</li>
+        </ul>
+    </div>
+
+    <!-- MAIN CONTAINER -->
+    <div class="main-container">
+        <div class="top-navbar">
+            <h1 id="view-title">Identidad y Contexto</h1>
+            <div><span style="font-size:12px; color:var(--text-muted); font-weight: 600;">Simulador Corporativo Sincronizado</span></div>
+        </div>
+
+        <div class="workspace">
+            
+            <!-- 1. IDENTIDAD Y CONTEXTO -->
+            <div id="tab-identidad" class="tab-panel active">
+                <div class="grid-2">
+                    <div class="card">
+                        <div class="card-title">Misión Institucional</div>
+                        <textarea rows="4" onchange="recalculateAll('Misión Corporativa')">Energizar el mercado ecuatoriano a través de bebidas funcionales de alta calidad, garantizando accesibilidad y dinamismo comercial a nivel nacional.</textarea>
+                    </div>
+                    <div class="card">
+                        <div class="card-title">Visión Estratégica</div>
+                        <textarea rows="4" onchange="recalculateAll('Visión Corporativa')">Consolidar el liderazgo absoluto en la categoría de bebidas energizantes en Ecuador para el año 2028, duplicando la capilaridad del portafolio en canales tradicionales.</textarea>
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="card-title">Resumen Ejecutivo del Caso Corporativo</div>
+                    <textarea rows="6" onchange="recalculateAll('Resumen de Caso')">Volt Ecuador enfrenta un escenario de alta competitividad frente a marcas multinacionales establecidas. La optimización del modelo estratégico a través de matrices interconectadas permite balancear la volatilidad económica del entorno, reestructurando el Plan Operativo Anual (POA) mediante la asignación paramétrica de variables clave.</textarea>
+                </div>
+            </div>
+
+            <!-- 2. DIAGNÓSTICO OPERATIVO -->
+            <div id="tab-diagnostico" class="tab-panel">
+                <div class="card">
+                    <div class="card-title">Estado de Diagnóstico Operativo Interno</div>
+                    <p style="font-size: 14px; margin-bottom: 12px; line-height: 1.5;">El análisis situacional de Volt Ecuador mapea la interacción de las eficiencias de su cadena productiva de bebidas industriales frente a las presiones del mercado ecuatoriano de consumo masivo.</p>
+                    <textarea rows="6" onchange="recalculateAll('Texto de Diagnóstico')">La corporación sustenta su ventaja en costos debido a un agresivo modelo de distribución masiva. No obstante, las barreras fiscales y las cambiantes normativas del etiquetado nutricional exigen un monitoreo numérico constante para ajustar los precios al público sin destruir el valor intrínseco de la marca.</textarea>
+                </div>
+            </div>
+
+            <!-- 3. TAB MATRICES -->
+            <div id="tab-matrices" class="tab-panel">
+                <div class="subnav">
+                    <button class="subnav-item active" onclick="switchSubTab('sub-pestel')">PESTEL</button>
+                    <button class="subnav-item" onclick="switchSubTab('sub-porter')">Porter</button>
+                    <button class="subnav-item" onclick="switchSubTab('sub-foda')">FODA</button>
+                    <button class="subnav-item" onclick="switchSubTab('sub-fodacruzado')">FODA Cruzado</button>
+                    <button class="subnav-item" onclick="switchSubTab('sub-efiefe')">EFI / EFE</button>
+                    <button class="subnav-item" onclick="switchSubTab('sub-ie')">IE</button>
+                    <button class="subnav-item" onclick="switchSubTab('sub-pgea')">PGEA</button>
+                    <button class="subnav-item" onclick="switchSubTab('sub-mckinsey')">McKinsey</button>
+                    <button class="subnav-item" onclick="switchSubTab('sub-mpc')">MPC</button>
+                    <button class="subnav-item" onclick="switchSubTab('sub-mcpe')">MCPE</button>
+                    <button class="subnav-item" onclick="switchSubTab('sub-cadenavalor')">Cadena de Valor</button>
+                </div>
+
+                <!-- SUB: PESTEL -->
+                <div id="sub-pestel" class="sub-panel active">
+                    <div class="card">
+                        <div class="card-title">Análisis PESTEL Matricial</div>
+                        <table>
+                            <thead>
+                                <tr><th>Dimensión</th><th>Indicador Crítico de Entorno</th><th>Ponderación (0-1)</th><th>Calificación (1-5)</th><th>Resultado Calculado</th></tr>
+                            </thead>
+                            <tbody>
+                                <tr><td>Político</td><td><input type="text" value="Regulaciones y aranceles a la importación"></td><td><input type="number" step="0.05" id="pestel-w1" value="0.20" onchange="recalculateAll('Cambio en PESTEL')"></td><td><input type="number" id="pestel-v1" value="3" onchange="recalculateAll('Cambio en PESTEL')"></td><td class="bg-calc" id="pestel-r1">0.60</td></tr>
+                                <tr><td>Económico</td><td><input type="text" value="Fluctuación del poder adquisitivo"></td><td><input type="number" step="0.05" id="pestel-w2" value="0.25" onchange="recalculateAll('Cambio en PESTEL')"></td><td><input type="number" id="pestel-v2" value="4" onchange="recalculateAll('Cambio en PESTEL')"></td><td class="bg-calc" id="pestel-r2">1.00</td></tr>
+                                <tr><td>Social</td><td><input type="text" value="Tendencia hacia bebidas funcionales y energéticas"></td><td><input type="number" step="0.05" id="pestel-w3" value="0.15" onchange="recalculateAll('Cambio en PESTEL')"></td><td><input type="number" id="pestel-v3" value="5" onchange="recalculateAll('Cambio en PESTEL')"></td><td class="bg-calc" id="pestel-r3">0.75</td></tr>
+                                <tr><td>Tecnológico</td><td><input type="text" value="Automatización de líneas de envasado masivo"></td><td><input type="number" step="0.05" id="pestel-w4" value="0.15" onchange="recalculateAll('Cambio en PESTEL')"></td><td><input type="number" id="pestel-v4" value="3" onchange="recalculateAll('Cambio en PESTEL')"></td><td class="bg-calc" id="pestel-r4">0.45</td></tr>
+                                <tr><td>Ecológico</td><td><input type="text" value="Normativa de envases no retornables PET"></td><td><input type="number" step="0.05" id="pestel-w5" value="0.10" onchange="recalculateAll('Cambio en PESTEL')"></td><td><input type="number" id="pestel-v5" value="2" onchange="recalculateAll('Cambio en PESTEL')"></td><td class="bg-calc" id="pestel-r5">0.20</td></tr>
+                                <tr><td>Legal</td><td><input type="text" value="Leyes de etiquetado nutricional (Semáforo)"></td><td><input type="number" step="0.05" id="pestel-w6" value="0.15" onchange="recalculateAll('Cambio en PESTEL')"></td><td><input type="number" id="pestel-v6" value="4" onchange="recalculateAll('Cambio en PESTEL')"></td><td class="bg-calc" id="pestel-r6">0.60</td></tr>
+                                <tr><td colspan="2" style="font-weight:700;">TOTALES PONDERADOS</td><td class="bg-total" id="pestel-w-tot">1.00</td><td></td><td class="bg-total" id="pestel-tot">3.60</td></tr>
+                            </tbody>
+                        </table>
+                        <div class="interpretation-box" id="interp-pestel">
+                            <strong>Interpretación Estratégica PESTEL:</strong> Un entorno macroeconómico y social favorable empuja la demanda agregada. La empresa debe vigilar la variabilidad de costos regulatorios.
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SUB: PORTER -->
+                <div id="sub-porter" class="sub-panel">
+                    <div class="card">
+                        <div class="card-title">Matriz de Competitividad de las 5 Fuerzas de Porter</div>
+                        <table>
+                            <thead>
+                                <tr><th>Fuerza de Porter</th><th>Factor Analítico de Presión</th><th>Ponderación</th><th>Severidad Scoring (1-5)</th><th>Impacto Total</th></tr>
+                            </thead>
+                            <tbody>
+                                <tr><td>Rivalidad del Sector</td><td><input type="text" value="Guerra de precios con marcas transnacionales"></td><td><input type="number" step="0.05" id="porter-w1" value="0.30" onchange="recalculateAll('Cambio en Porter')"></td><td><input type="number" id="porter-v1" value="5" onchange="recalculateAll('Cambio en Porter')"></td><td class="bg-calc" id="porter-r1">1.50</td></tr>
+                                <tr><td>Poder de Proveedores</td><td><input type="text" value="Concentración de proveedores de insumos químicos"></td><td><input type="number" step="0.05" id="porter-w2" value="0.15" onchange="recalculateAll('Cambio en Porter')"></td><td><input type="number" id="porter-v2" value="2" onchange="recalculateAll('Cambio en Porter')"></td><td class="bg-calc" id="porter-r2">0.30</td></tr>
+                                <tr><td>Poder de Clientes</td><td><input type="text" value="Sensibilidad al precio del consumidor masivo"></td><td><input type="number" step="0.05" id="porter-w3" value="0.25" onchange="recalculateAll('Cambio en Porter')"></td><td><input type="number" id="porter-v3" value="4" onchange="recalculateAll('Cambio en Porter')"></td><td class="bg-calc" id="porter-r3">1.00</td></tr>
+                                <tr><td>Nuevos Entrantes</td><td><input type="text" value="Barreras de entrada por escala de distribución"></td><td><input type="number" step="0.05" id="porter-w4" value="0.15" onchange="recalculateAll('Cambio en Porter')"></td><td><input type="number" id="porter-v4" value="2" onchange="recalculateAll('Cambio en Porter')"></td><td class="bg-calc" id="porter-r4">0.30</td></tr>
+                                <tr><td>Productos Sustitutos</td><td><input type="text" value="Auge de energizantes naturales o hidratantes"></td><td><input type="number" step="0.05" id="porter-w5" value="0.15" onchange="recalculateAll('Cambio en Porter')"></td><td><input type="number" id="porter-v5" value="3" onchange="recalculateAll('Cambio en Porter')"></td><td class="bg-calc" id="porter-r5">0.45</td></tr>
+                                <tr><td colspan="2" style="font-weight:700;">PROMEDIO DE AMENAZA</td><td class="bg-total" id="porter-w-tot">1.00</td><td></td><td class="bg-total" id="porter-tot">3.55</td></tr>
+                            </tbody>
+                        </table>
+                        <div class="interpretation-box" id="interp-porter">
+                            <strong>Interpretación Estratégica de Porter:</strong> La alta rivalidad sectorial e intensidad competitiva impone la necesidad estructural de blindar el margen operativo mediante volumen de rotación en perchas.
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SUB: FODA -->
+                <div id="sub-foda" class="sub-panel">
+                    <div class="grid-2">
+                        <div class="card">
+                            <div class="card-title">Análisis de Fortalezas</div>
+                            <table>
+                                <tr><th>Código</th><th>Descripción Interna</th><th>Impacto (1-5)</th></tr>
+                                <tr><td>F1</td><td><input type="text" value="Estructura logística de bajo costo."></td><td><input type="number" id="foda-f1" value="5" onchange="recalculateAll('Cambio en FODA')"></td></tr>
+                                <tr><td>F2</td><td><input type="text" value="Reconocimiento rápido en sector popular."></td><td><input type="number" id="foda-f2" value="4" onchange="recalculateAll('Cambio en FODA')"></td></tr>
+                            </table>
+                        </div>
+                        <div class="card">
+                            <div class="card-title">Análisis de Debilidades</div>
+                            <table>
+                                <tr><th>Código</th><th>Descripción Interna</th><th>Impacto (1-5)</th></tr>
+                                <tr><td>D1</td><td><input type="text" value="Menor penetración en nichos de alto valor."></td><td><input type="number" id="foda-d1" value="4" onchange="recalculateAll('Cambio en FODA')"></td></tr>
+                                <tr><td>D2</td><td><input type="text" value="Dependencia de empaques plásticos tradicionales."></td><td><input type="number" id="foda-d2" value="3" onchange="recalculateAll('Cambio en FODA')"></td></tr>
+                            </table>
+                        </div>
+                    </div>
+                    <div class="grid-2">
+                        <div class="card">
+                            <div class="card-title">Análisis de Oportunidades</div>
+                            <table>
+                                <tr><th>Código</th><th>Descripción Externa</th><th>Impacto (1-5)</th></tr>
+                                <tr><td>O1</td><td><input type="text" value="Apertura de microcanales de venta digital."></td><td><input type="number" id="foda-o1" value="4" onchange="recalculateAll('Cambio en FODA')"></td></tr>
+                                <tr><td>O2</td><td><input type="text" value="Alianzas estratégicas con eventos deportivos locales."></td><td><input type="number" id="foda-o2" value="4" onchange="recalculateAll('Cambio en FODA')"></td></tr>
+                            </table>
+                        </div>
+                        <div class="card">
+                            <div class="card-title">Análisis de Amenazas</div>
+                            <table>
+                                <tr><th>Código</th><th>Descripción Externa</th><th>Impacto (1-5)</th></tr>
+                                <tr><td>A1</td><td><input type="text" value="Aumento de impuestos específicos a bebidas azucaradas."></td><td><input type="number" id="foda-a1" value="5" onchange="recalculateAll('Cambio en FODA')"></td></tr>
+                                <tr><td>A2</td><td><input type="text" value="Inestabilidad de costos logísticos terrestres."></td><td><input type="number" id="foda-a2" value="3" onchange="recalculateAll('Cambio en FODA')"></td></tr>
+                            </table>
+                        </div>
+                    </div>
+                    <div class="card">
+                        <div class="interpretation-box" id="interp-foda">
+                            <strong>Interpretación del Entorno Operativo FODA:</strong> El balance de fuerzas indica que las ventajas relativas de distribución protegen de forma elástica a la firma ante las presiones impositivas directas de la industria de bebidas refrescantes.
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SUB: FODA CRUZADO -->
+                <div id="sub-fodacruzado" class="sub-panel">
+                    <div class="card">
+                        <div class="card-title">Matriz FODA Cruzada Táctica</div>
+                        <table>
+                            <thead>
+                                <tr><th style="width:20%">Dimensión Estratégica</th><th>Formulación de Estrategias Derivadas Relacionales</th></tr>
+                            </thead>
+                            <tbody>
+                                <tr><td style="font-weight:700;">Estrategias FO (Maxi-Maxi)</td><td><input type="text" id="fc-fo" value="Apalancar la estructura logística para saturar los microcanales digitales abiertos."></td></tr>
+                                <tr><td style="font-weight:700;">Estrategias DO (Mini-Maxi)</td><td><input type="text" id="fc-do" value="Utilizar eventos deportivos para penetrar nichos de mercado de alto valor antes descuidados."></td></tr>
+                                <tr><td style="font-weight:700;">Estrategias FA (Maxi-Mini)</td><td><input type="text" id="fc-fa" value="Mitigar el impacto impositivo mediante optimizaciones extremas en la cadena logística."></td></tr>
+                                <tr><td style="font-weight:700;">Estrategias DA (Mini-Mini)</td><td><input type="text" id="fc-da" value="Rediseñar envases reduciendo costos operativos ante contingencias logísticas terrestres."></td></tr>
+                            </tbody>
+                        </table>
+                        <div class="interpretation-box" id="interp-fodacruzado">
+                            <strong>Interpretación Estratégica FODA Cruzado:</strong> El diseño relacional de las estrategias cruzadas exige activar tácticas FO inmediatas para la captura de márgenes mediante la optimización de canales no tradicionales.
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SUB: EFI / EFE -->
+                <div id="sub-efiefe" class="sub-panel">
+                    <div class="grid-2">
+                        <div class="card">
+                            <div class="card-title">Matriz EFI (Evaluación de Factores Internos)</div>
+                            <table>
+                                <thead><tr><th>Factor</th><th>Pond</th><th>Clf</th><th>Pnd Tot</th></tr></thead>
+                                <tbody>
+                                    <tr><td>Fortaleza: Eficiencia logística</td><td><input type="number" step="0.05" id="efi-w1" value="0.3" onchange="recalculateAll('Cambio en EFI/EFE')"></td><td><input type="number" id="efi-c1" value="4" onchange="recalculateAll('Cambio en EFI/EFE')"></td><td class="bg-calc" id="efi-r1">1.2</td></tr>
+                                    <tr><td>Fortaleza: Posicionamiento popular</td><td><input type="number" step="0.05" id="efi-w2" value="0.3" onchange="recalculateAll('Cambio en EFI/EFE')"></td><td><input type="number" id="efi-c2" value="4" onchange="recalculateAll('Cambio en EFI/EFE')"></td><td class="bg-calc" id="efi-r2">1.2</td></tr>
+                                    <tr><td>Debilidad: Ausencia en canal Premium</td><td><input type="number" step="0.05" id="efi-w3" value="0.2" onchange="recalculateAll('Cambio en EFI/EFE')"></td><td><input type="number" id="efi-c3" value="2" onchange="recalculateAll('Cambio en EFI/EFE')"></td><td class="bg-calc" id="efi-r3">0.4</td></tr>
+                                    <tr><td>Debilidad: Dependencia del plástico</td><td><input type="number" step="0.05" id="efi-w4" value="0.2" onchange="recalculateAll('Cambio en EFI/EFE')"></td><td><input type="number" id="efi-c4" value="1" onchange="recalculateAll('Cambio en EFI/EFE')"></td><td class="bg-calc" id="efi-r4">0.2</td></tr>
+                                    <tr><td style="font-weight:700;">TOTAL EFI</td><td></td><td></td><td class="bg-total" id="efi-tot">3.00</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="card">
+                            <div class="card-title">Matriz EFE (Evaluación de Factores Externos)</div>
+                            <table>
+                                <thead><tr><th>Factor</th><th>Pond</th><th>Clf</th><th>Pnd Tot</th></tr></thead>
+                                <tbody>
+                                    <tr><td>Oportunidad: Canales digitales</td><td><input type="number" step="0.05" id="efe-w1" value="0.3" onchange="recalculateAll('Cambio en EFI/EFE')"></td><td><input type="number" id="efe-c1" value="3" onchange="recalculateAll('Cambio en EFI/EFE')"></td><td class="bg-calc" id="efe-r1">0.9</td></tr>
+                                    <tr><td>Oportunidad: Marketing deportivo</td><td><input type="number" step="0.05" id="efe-w2" value="0.2" onchange="recalculateAll('Cambio en EFI/EFE')"></td><td><input type="number" id="efe-c2" value="4" onchange="recalculateAll('Cambio en EFI/EFE')"></td><td class="bg-calc" id="efe-r2">0.8</td></tr>
+                                    <tr><td>Amenaza: Carga impositiva</td><td><input type="number" step="0.05" id="efe-w3" value="0.3" onchange="recalculateAll('Cambio en EFI/EFE')"></td><td><input type="number" id="efe-c3" value="2" onchange="recalculateAll('Cambio en EFI/EFE')"></td><td class="bg-calc" id="efe-r3">0.6</td></tr>
+                                    <tr><td>Amenaza: Costos de transporte</td><td><input type="number" step="0.05" id="efe-w4" value="0.2" onchange="recalculateAll('Cambio en EFI/EFE')"></td><td><input type="number" id="efe-c4" value="2" onchange="recalculateAll('Cambio en EFI/EFE')"></td><td class="bg-calc" id="efe-r4">0.4</td></tr>
+                                    <tr><td style="font-weight:700;">TOTAL EFE</td><td></td><td></td><td class="bg-total" id="efe-tot">2.70</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <div class="card">
+                        <div class="interpretation-box" id="interp-efiefe">
+                            <strong>Interpretación de Balances de Factores (EFI/EFE):</strong> El negocio cuenta con un músculo operativo interno por encima del promedio del sector, capacitando una respuesta ágil ante el entorno moderadamente reactivo de la periferia.
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SUB: IE -->
+                <div id="sub-ie" class="sub-panel">
+                    <div class="card">
+                        <div class="card-title">Matriz Interna-Externa (IE) - Posicionamiento Cuadrante</div>
+                        <div class="grid-2">
+                            <div>
+                                <table style="text-align:center;">
+                                    <tr><td style="background:#f1f5f9; font-weight:700;">EFE \ EFI</td><td style="font-weight:700;">Fuerte (3.0-4.0)</td><td style="font-weight:700;">Medio (2.0-2.9)</td><td style="font-weight:700;">Débil (1.0-1.9)</td></tr>
+                                    <tr><td style="font-weight:700;">Alto (3.0-4.0)</td><td id="ie-c1">I (Crecer)</td><td id="ie-c2">II (Crecer)</td><td id="ie-c3">III (Retener)</td></tr>
+                                    <tr><td style="font-weight:700;">Medio (2.0-2.9)</td><td id="ie-c4" style="background-color:var(--warning-bg); font-weight:700;">IV (Retener)</td><td id="ie-c5">V (Retener)</td><td id="ie-c6">VI (Cosechar)</td></tr>
+                                    <tr><td style="font-weight:700;">Bajo (1.0-1.9)</td><td id="ie-c7">VII (Cosechar)</td><td id="ie-c8">VIII (Cosechar)</td><td id="ie-c9">IX (Desinvertir)</td></tr>
+                                </table>
+                            </div>
+                            <div style="background:#f8fafc; padding:16px; border-radius:6px; border:1px solid var(--border);">
+                                <h3 style="font-size:14px; font-weight:700; margin-bottom:8px;">Resultado de Ubicación Automatizado</h3>
+                                <p>Coordenada X (EFI): <strong id="ie-x-val">3.00</strong></p>
+                                <p>Coordenada Y (EFE): <strong id="ie-y-val">2.70</strong></p>
+                                <p style="margin-top:12px;">Estrategia Sugerida: <span id="ie-strat-text" class="semaphore yellow">RETENER Y MANTENER</span></p>
+                            </div>
+                        </div>
+                        <div class="interpretation-box" id="interp-ie">
+                            <strong>Interpretación Estratégica de Matriz IE:</strong> La intersección numérica ubica a Volt en una postura de preservación selectiva del mercado. Se debe blindar el volumen de rotación para evitar perder tracción sectorial.
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SUB: PGEA -->
+                <div id="sub-pgea" class="sub-panel">
+                    <div class="card">
+                        <div class="card-title">Matriz PGEA (Posición Estratégica y Evaluación de la Acción)</div>
+                        <div class="grid-2">
+                            <table>
+                                <thead><tr><th>Dimensión (Eje)</th><th>Calificación Promedio Asignada</th></tr></thead>
+                                <tbody>
+                                    <tr><td>Fuerza Financiera (FF)</td><td><input type="number" min="1" max="6" id="pgea-ff" value="4.5" onchange="recalculateAll('Cambio en PGEA')"></td></tr>
+                                    <tr><td>Ventaja Competitiva (VC)</td><td><input type="number" min="-6" max="-1" id="pgea-vc" value="-2.0" onchange="recalculateAll('Cambio en PGEA')"></td></tr>
+                                    <tr><td>Estabilidad del Entorno (EE)</td><td><input type="number" min="-6" max="-1" id="pgea-ee" value="-3.5" onchange="recalculateAll('Cambio en PGEA')"></td></tr>
+                                    <tr><td>Fuerza de la Industria (FI)</td><td><input type="number" min="1" max="6" id="pgea-fi" value="4.0" onchange="recalculateAll('Cambio en PGEA')"></td></tr>
+                                </tbody>
+                            </table>
+                            <div style="background:#f8fafc; padding:16px; border-radius:6px; border:1px solid var(--border);">
+                                <h3 style="font-size:14px; font-weight:700; margin-bottom:8px;">Vectores de Coordenadas</h3>
+                                <p>Eje X (VC + FI): <strong id="pgea-x">2.00</strong></p>
+                                <p>Eje Y (FF + EE): <strong id="pgea-y">1.00</strong></p>
+                                <p style="margin-top:12px;">Perfil del Vector: <span id="pgea-profile" class="semaphore green" style="font-size:14px;">AGRESIVO</span></p>
+                            </div>
+                        </div>
+                        <div class="interpretation-box" id="interp-pgea">
+                            <strong>Interpretación Estratégica de Matriz PGEA:</strong> El perfil es determinado por la combinación de una fuerte industria y holgura financiera frente a la volatilidad del medio. Esto faculta el despliegue de tácticas agresivas comerciales de penetración y economías de escala.
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SUB: MCKINSEY -->
+                <div id="sub-mckinsey" class="sub-panel">
+                    <div class="card">
+                        <div class="card-title">Matriz McKinsey-GE (Atractivo de Mercado vs Fuerza de Negocio)</div>
+                        <div class="grid-2">
+                            <table>
+                                <thead><tr><th>Variable Evaluada</th><th>Puntuación Paramétrica (1-5)</th></tr></thead>
+                                <tbody>
+                                    <tr><td>Atractivo del Sector de Bebidas</td><td><input type="number" step="0.1" id="mck-atractivo" value="4.2" onchange="recalculateAll('Cambio en McKinsey')"></td></tr>
+                                    <tr><td>Fuerza Competitiva de Volt</td><td><input type="number" step="0.1" id="mck-fuerza" value="3.8" onchange="recalculateAll('Cambio en McKinsey')"></td></tr>
+                                </tbody>
+                            </table>
+                            <div style="background:#f8fafc; padding:16px; border-radius:6px; border:1px solid var(--border); text-align:center;">
+                                <h3 style="font-size:13px; font-weight:700; text-transform:uppercase; margin-bottom:8px;">Zona de Asignación de Recursos</h3>
+                                <div id="mck-output" style="font-size:18px; font-weight:700; color:var(--accent); margin:16px 0;">INVERTIR / CRECER MAXIMIZADO</div>
+                            </div>
+                        </div>
+                        <div class="interpretation-box" id="interp-mckinsey">
+                            <strong>Interpretación Estratégica McKinsey-GE:</strong> La posición de alta fuerza de negocio en un mercado muy atractivo justifica la inyección focalizada de recursos financieros para capturar cuotas adicionales de distribución.
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SUB: MPC -->
+                <div id="sub-mpc" class="sub-panel">
+                    <div class="card">
+                        <div class="card-title">Matriz de Perfil Competitivo (MPC)</div>
+                        <table>
+                            <thead>
+                                <tr><th>Factor Crítico de Éxito</th><th>Pond</th><th>Volt Clf</th><th>Volt Tot</th><th>Rival A Clf</th><th>Rival A Tot</th></tr>
+                            </thead>
+                            <tbody>
+                                <tr><td>Competitividad de Precios</td><td><input type="number" step="0.05" id="mpc-w1" value="0.4" onchange="recalculateAll('Cambio en MPC')"></td><td><input type="number" id="mpc-v1" value="5" onchange="recalculateAll('Cambio en MPC')"></td><td class="bg-calc" id="mpc-r1">2.0</td><td><input type="number" id="mpc-ra1" value="3" onchange="recalculateAll('Cambio en MPC')"></td><td class="bg-calc" id="mpc-rat1">1.2</td></tr>
+                                <tr><td>Capilaridad de Canales</td><td><input type="number" step="0.05" id="mpc-w2" value="0.3" onchange="recalculateAll('Cambio en MPC')"></td><td><input type="number" id="mpc-v2" value="4" onchange="recalculateAll('Cambio en MPC')"></td><td class="bg-calc" id="mpc-r2">1.2</td><td><input type="number" id="mpc-ra2" value="5" onchange="recalculateAll('Cambio en MPC')"></td><td class="bg-calc" id="mpc-rat2">1.5</td></tr>
+                                <tr><td>Presupuesto de Marketing</td><td><input type="number" step="0.05" id="mpc-w3" value="0.3" onchange="recalculateAll('Cambio en MPC')"></td><td><input type="number" id="mpc-v3" value="3" onchange="recalculateAll('Cambio en MPC')"></td><td class="bg-calc" id="mpc-r3">0.9</td><td><input type="number" id="mpc-ra3" value="5" onchange="recalculateAll('Cambio en MPC')"></td><td class="bg-calc" id="mpc-rat3">1.5</td></tr>
+                                <tr><td colspan="2" style="font-weight:700;">TOTALES DE PERFIL</td><td></td><td></td><td class="bg-total" id="mpc-tot1">4.10</td><td></td><td class="bg-total" id="mpc-tot2">4.20</td></tr>
+                            </tbody>
+                        </table>
+                        <div class="interpretation-box" id="interp-mpc">
+                            <strong>Interpretación Estratégica de MPC:</strong> Aunque el rival directo destaca en la inversión de marca tradicional, Volt preserva el control de mercado basando su fortaleza en precios altamente competitivos.
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SUB: MCPE -->
+                <div id="sub-mcpe" class="sub-panel">
+                    <div class="card">
+                        <div class="card-title">Matriz Cuantitativa de la Planificación Estratégica (MCPE)</div>
+                        <table>
+                            <thead>
+                                <tr><th>Factor Clave de Decisión</th><th>Pond</th><th>Estrat 1 (PA)</th><th>Estrat 1 (PT)</th><th>Estrat 2 (PA)</th><th>Estrat 2 (PT)</th></tr>
+                            </thead>
+                            <tbody>
+                                <tr><td>Eficacia del Modelo Logístico</td><td><input type="number" step="0.05" id="mcpe-w1" value="0.5" onchange="recalculateAll('Cambio en MCPE')"></td><td><input type="number" id="mcpe-pa1" value="4" onchange="recalculateAll('Cambio en MCPE')"></td><td class="bg-calc" id="mcpe-pt1">2.0</td><td><input type="number" id="mcpe-pa2" value="2" onchange="recalculateAll('Cambio en MCPE')"></td><td class="bg-calc" id="mcpe-pt2">1.0</td></tr>
+                                <tr><td>Barrera Comercial Impositiva</td><td><input type="number" step="0.05" id="mcpe-w2" value="0.5" onchange="recalculateAll('Cambio en MCPE')"></td><td><input type="number" id="mcpe-pb1" value="3" onchange="recalculateAll('Cambio en MCPE')"></td><td class="bg-calc" id="mcpe-pt3">1.5</td><td><input type="number" id="mcpe-pb2" value="4" onchange="recalculateAll('Cambio en MCPE')"></td><td class="bg-calc" id="mcpe-pt4">2.0</td></tr>
+                                <tr><td style="font-weight:700;">SUMA TOTAL ATRACTIVIDAD</td><td></td><td></td><td class="bg-total" id="mcpe-tot1">3.50</td><td></td><td class="bg-total" id="mcpe-tot2">3.00</td></tr>
+                            </tbody>
+                        </table>
+                        <div class="interpretation-box" id="interp-mcpe">
+                            <strong>Interpretación Estratégica MCPE:</strong> El mayor puntaje de atractividad total dictamina que la Estrategia 1 (Optimización y expansión de la cadena logística) debe ser priorizada en la ejecución del presupuesto maestro.
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SUB: CADENA DE VALOR -->
+                <div id="sub-cadenavalor" class="sub-panel">
+                    <div class="card">
+                        <div class="card-title">Análisis Operativo de la Cadena de Valor</div>
+                        <div class="grid-2">
+                            <div>
+                                <h3 style="font-size:13px; font-weight:700; margin-bottom:8px;">Actividades de Soporte</h3>
+                                <p style="margin-bottom:6px;">Infraestructura: <input type="text" value="Sistemas unificados ERP de inventario regional"></p>
+                                <p>Tecnología: <input type="text" value="Desarrollo de formulación optimizada con menor merma"></p>
+                            </div>
+                            <div>
+                                <h3 style="font-size:13px; font-weight:700; margin-bottom:8px;">Actividades Primarias</h3>
+                                <p style="margin-bottom:6px;">Logística Interna: <input type="text" value="Almacenaje automatizado de alta velocidad"></p>
+                                <p>Operaciones: <input type="text" value="Líneas de soplado y llenado integradas"></p>
+                            </div>
+                        </div>
+                        <div class="interpretation-box" id="interp-cadenavalor">
+                            <strong>Interpretación Estratégica Cadena de Valor:</strong> El eslabón crítico reside en el acoplamiento de la tecnología de formulación y los procesos de llenado integrado para proteger los costes unitarios de manufactura.
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 4. PANEL DE KPIS GLOBAL -->
+            <div id="tab-kpis" class="tab-panel">
+                <div class="grid-4">
+                    <div class="card kpi-container">
+                        <div class="card-title">Eficiencia Operativa</div>
+                        <input type="number" id="kpi-eficiencia" value="85" min="0" max="100" onchange="recalculateAll('KPI Eficiencia')">
+                        <div id="sem-eficiencia" class="semaphore">Recalculando...</div>
+                    </div>
+                    <div class="card kpi-container">
+                        <div class="card-title">Cuota de Canal Retail</div>
+                        <input type="number" id="kpi-retail" value="72" min="0" max="100" onchange="recalculateAll('KPI Retail')">
+                        <div id="sem-retail" class="semaphore">Recalculando...</div>
+                    </div>
+                    <div class="card kpi-container">
+                        <div class="card-title">Margen Neto Ponderado</div>
+                        <input type="number" id="kpi-margen" value="92" min="0" max="100" onchange="recalculateAll('KPI Margen')">
+                        <div id="sem-margen" class="semaphore">Recalculando...</div>
+                    </div>
+                    <div class="card kpi-container">
+                        <div class="card-title">Índice de Retención</div>
+                        <input type="number" id="kpi-retencion" value="64" min="0" max="100" onchange="recalculateAll('KPI Retención')">
+                        <div id="sem-retencion" class="semaphore">Recalculando...</div>
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="card-title">Reglas de Control de Semáforo Consultivo</div>
+                    <p style="font-size:13px; line-height:1.5; color:var(--text-muted);">
+                        • <strong>Verde (Óptimo):</strong> Mayor o igual al 90%. Rendimiento alineado al plan operativo corporativo.<br>
+                        • <strong>Amarillo (Prevención):</strong> Entre el 70% y el 89%. Requiere revisión de desviaciones financieras o comerciales.<br>
+                        • <strong>Rojo (Crítico):</strong> Menor al 70%. Requiere activación de medidas de contingencia de forma urgente.
+                    </p>
+                </div>
+            </div>
+
+            <!-- 5. PLAN OPERATIVO ANUAL (POA) - DETALLADO JULIO 2025 - JULIO 2027 -->
+            <div id="tab-poa" class="tab-panel">
+                <div class="card">
+                    <div class="card-title">Calendario Mensual y Despliegue del POA (Julio 2025 - Julio 2027)</div>
+                    <div class="poa-container">
+                        <table style="min-width: 1200px;">
+                            <thead>
+                                <tr>
+                                    <th style="width: 100px;">Mes / Año</th>
+                                    <th style="width: 250px;">Actividad Detallada de Negocio</th>
+                                    <th style="width: 150px;">Responsable Directo</th>
+                                    <th style="width: 120px;">Presupuesto Asignado ($)</th>
+                                    <th style="width: 150px;">Indicador KPI Relacionado</th>
+                                    <th style="width: 130px;">Estado de Avance</th>
+                                </tr>
+                            </thead>
+                            <tbody id="poa-rows">
+                                <!-- Generated Dynamically via JS for the full 25 months period -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 6. CONCLUSIONES DE LA EMPRESA -->
+            <div id="tab-conclusiones" class="tab-panel">
+                <div class="card">
+                    <div class="card-title">Informe de Diagnóstico y Situación de Volt Ecuador</div>
+                    <div class="report-text" id="executive-dynamic-report" style="font-size: 14px; line-height:1.6;">
+                        Cargando análisis dinámico del simulador...
+                    </div>
+                </div>
+                <div class="card">
+                    <div class="card-title">Recomendación Estratégica del Sistema de Soporte</div>
+                    <p style="font-size:13px; line-height:1.5;" id="dynamic-recommendation-box">
+                        Estabilizando variables del simulador gerencial corporativo...
+                    </p>
+                </div>
+            </div>
+
+            <!-- 7. CONSULTORES DE MARKETING -->
+            <div id="tab-consultores" class="tab-panel">
+                <div class="card">
+                    <div class="card-title">Gabinete de Consultoría</div>
+                    <div class="grid-2">
+                        <div class="profile-box">
+                            <div class="profile-avatar">MT</div>
+                            <div>
+                                <h3 style="font-size:15px; font-weight:700; color:var(--text-dark);">Maite Tenesaca Vizcaíno</h3>
+                                <p style="font-size:13px; color:var(--text-muted); margin-top:2px;">Estudiante de la carrera de Marketing</p>
+                            </div>
+                        </div>
+                        <div class="profile-box">
+                            <div class="profile-avatar">FT</div>
+                            <div>
+                                <h3 style="font-size:15px; font-weight:700; color:var(--text-dark);">Fabricio Tapia Torres</h3>
+                                <p style="font-size:13px; color:var(--text-muted); margin-top:2px;">Estudiante de la carrera de Marketing</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Notification Container -->
+    <div class="toast-container" id="toast-wrapper"></div>
+
+    <script>
+        // Array of months for POA generation from July 2025 to July 2027
+        const poaTimeline = [
+            { id: 1, date: "Julio 2025", act: "Auditoría de rutas críticas de despacho en terminales terrestres.", resp: "Gerencia de Distribución", budget: 15000, kpi: "Eficiencia Operativa", status: "completado" },
+            { id: 2, date: "Agosto 2025", act: "Negociación de volúmenes de compra de resina PET con proveedores.", resp: "Dirección de Compras", budget: 22000, kpi: "Margen Neto Ponderado", status: "completado" },
+            { id: 3, date: "Septiembre 2025", act: "Despliegue de pilotos comerciales en microcanales de la Costa.", resp: "Dirección Comercial", budget: 18000, kpi: "Cuota de Canal Retail", status: "completado" },
+            { id: 4, date: "Octubre 2025", act: "Lanzamiento de campaña de posicionamiento en canales populares B2B.", resp: "Jefatura de Trade Marketing", budget: 25000, kpi: "Cuota de Canal Retail", status: "completado" },
+            { id: 5, date: "Noviembre 2025", act: "Calibración y mantenimiento preventivo de líneas de llenado masivo.", resp: "Gerencia de Planta", budget: 12000, kpi: "Eficiencia Operativa", status: "completado" },
+            { id: 6, date: "Diciembre 2025", act: "Monitoreo y balanceo de precios ante variaciones de aranceles de insumos.", resp: "Dirección Financiera", budget: 9000, kpi: "Margen Neto Ponderado", status: "completado" },
+            { id: 7, date: "Enero 2026", act: "Planificación comercial anual y fijación de cuotas de distribución zonal.", resp: "Dirección Comercial", budget: 14000, kpi: "Cuota de Canal Retail", status: "completado" },
+            { id: 8, date: "Febrero 2026", act: "Rebajas de merma en planta mediante optimizaciones analíticas.", resp: "Gerencia de Planta", budget: 11000, kpi: "Eficiencia Operativa", status: "ejecucion" },
+            { id: 9, date: "Marzo 2026", act: "Alianzas de patrocinio y activaciones en campeonatos de fútbol local.", resp: "Jefatura de Marca", budget: 30000, kpi: "Índice de Retención", status: "ejecucion" },
+            { id: 10, date: "Abril 2026", act: "Introducción de empaques optimizados ligeros para ahorro de costes.", resp: "Desarrollo de Empaque", budget: 16000, kpi: "Margen Neto Ponderado", status: "ejecucion" },
+            { id: 11, date: "Mayo 2026", act: "Saturación de perchas en tiendas de barrio del Austro ecuatoriano.", resp: "Fuerza de Ventas Regional", budget: 19500, kpi: "Cuota de Canal Retail", status: "ejecucion" },
+            { id: 12, date: "Junio 2026", act: "Auditoría intermedia de control operativo y KPIs de distribución.", resp: "Gabinete Consultor", budget: 8500, kpi: "Eficiencia Operativa", status: "ejecucion" },
+            { id: 13, date: "Julio 2026", act: "Evaluación del primer año de despliegue y optimización logística.", resp: "Dirección Comercial", budget: 15000, kpi: "Eficiencia Operativa", status: "planificado" },
+            { id: 14, date: "Agosto 2026", act: "Lanzamiento experimental de plataforma B2B para pedidos directos.", resp: "Estrategia Digital", budget: 27000, kpi: "Índice de Retención", status: "planificado" },
+            { id: 15, date: "Septiembre 2026", act: "Expansión de almacenamiento para buffering en zonas periféricas.", resp: "Gerencia de Distribución", budget: 35000, kpi: "Eficiencia Operativa", status: "planificado" },
+            { id: 16, date: "Octubre 2026", act: "Ajuste técnico de fórmulas reductoras de azúcares y aditivos.", resp: "Investigación y Desarrollo", budget: 13000, kpi: "Margen Neto Ponderado", status: "planificado" },
+            { id: 17, date: "Noviembre 2026", act: "Capacitación intensiva de la fuerza de ventas en trade marketing.", resp: "Recursos Humanos", budget: 9500, kpi: "Cuota de Canal Retail", status: "planificado" },
+            { id: 18, date: "Diciembre 2026", act: "Cierre comercial y promociones de fidelidad a micro-distribuidores.", resp: "Jefatura de Trade Marketing", budget: 22000, kpi: "Índice de Retención", status: "planificado" },
+            { id: 19, date: "Enero 2027", act: "Estandarización de procesos de soplado de botellas en planta central.", resp: "Gerencia de Planta", budget: 18000, kpi: "Eficiencia Operativa", status: "planificado" },
+            { id: 20, date: "Febrero 2027", act: "Monitoreo integral de elasticidad de precios ante la inflación nacional.", resp: "Dirección Financiera", budget: 7000, kpi: "Margen Neto Ponderado", status: "planificado" },
+            { id: 21, date: "Marzo 2027", act: "Campañas regionales en canales digitales orientadas al sector popular.", resp: "Estrategia Digital", budget: 14000, kpi: "Cuota de Canal Retail", status: "planificado" },
+            { id: 22, date: "Abril 2027", act: "Auditoría de satisfacción de la red de intermediarios y bodegas.", resp: "Inteligencia de Mercados", budget: 11000, kpi: "Índice de Retención", status: "planificado" },
+            { id: 23, date: "Mayo 2027", act: "Saturación comercial masiva previa al cierre de ciclo estratégico.", resp: "Fuerza de Ventas", budget: 24000, kpi: "Cuota de Canal Retail", status: "planificado" },
+            { id: 24, date: "Junio 2027", act: "Mes de balance final de costos fijos y variables de distribución.", resp: "Dirección Financiera", budget: 8000, kpi: "Margen Neto Ponderado", status: "planificado" },
+            { id: 25, date: "Julio 2027", act: "Evaluación final de cierre de portafolio estratégico interconectado.", resp: "Gabinete Consultor", budget: 12000, kpi: "Índice de Retención", status: "planificado" }
+        ];
+
+        // Build POA Rows in DOM
+        function renderPOA() {
+            const tbody = document.getElementById('poa-rows');
+            tbody.innerHTML = "";
+            poaTimeline.forEach(row => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td style="font-weight:600; color:var(--text-dark);">${row.date}</td>
+                    <td><input type="text" value="${row.act}" onchange="recalculateAll('Modificación de Actividad POA')"></td>
+                    <td><input type="text" value="${row.resp}" onchange="recalculateAll('Cambio de Responsable POA')"></td>
+                    <td><input type="number" value="${row.budget}" onchange="recalculateAll('Presupuesto POA Modificado')"></td>
+                    <td><span style="font-weight:600; color:var(--accent);">${row.kpi}</span></td>
+                    <td>
+                        <select onchange="recalculateAll('Cambio de Estado de Hito POA')">
+                            <option value="planificado" ${row.status === 'planificado' ? 'selected' : ''}>Planificado</option>
+                            <option value="ejecucion" ${row.status === 'ejecucion' ? 'selected' : ''}>En Ejecución</option>
+                            <option value="completado" ${row.status === 'completado' ? 'selected' : ''}>Completado</option>
+                        </select>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        // Tab Navigation
+        function navigate(tabId) {
+            document.querySelectorAll('.tab-panel').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+            
+            document.getElementById(tabId).classList.add('active');
+            event.currentTarget.classList.add('active');
+            
+            const titles = {
+                'tab-identidad': 'Identidad y Contexto Institucional',
+                'tab-diagnostico': 'Diagnóstico Operativo',
+                'tab-matrices': 'Panel Avanzado de Matrices Interconectadas',
+                'tab-kpis': 'Panel de KPIs Global e Independiente',
+                'tab-poa': 'Plan Operativo Anual de Despliegue',
+                'tab-conclusiones': 'Conclusiones de la Empresa',
+                'tab-consultores': 'Gabinete de Consultoría Estratégica'
+            };
+            document.getElementById('view-title').innerText = titles[tabId];
+        }
+
+        // Subtab Navigation inside Matrices
+        function switchSubTab(subId) {
+            document.querySelectorAll('.sub-panel').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.subnav-item').forEach(el => el.classList.remove('active'));
+            
+            document.getElementById(subId).classList.add('active');
+            event.currentTarget.classList.add('active');
+            notifyChange('Navegación Interna', `Visualizando Submatriz: ${subId.replace('sub-', '').toUpperCase()}`);
+        }
+
+        // Toast Popup Dispatcher
+        function notifyChange(type, detail) {
+            const wrapper = document.getElementById('toast-wrapper');
+            const toast = document.createElement('div');
+            toast.className = 'toast';
+            toast.innerHTML = `<i data-lucide="refresh-cw" style="width:14px; height:14px; animation: spin 2s linear infinite;"></i><span><strong>[${type}]</strong> ${detail}</span>`;
+            wrapper.appendChild(toast);
+            lucide.createIcons();
+            setTimeout(() => { toast.remove(); }, 3200);
+        }
+
+        // CORE CALCULATOR & SYSTEM SYNCHRONIZER
+        function recalculateAll(notificationLabel) {
+            // 1. PESTEL Calculations
+            let pestelTot = 0;
+            let pestelWTot = 0;
+            for(let i=1; i<=6; i++) {
+                let w = parseFloat(document.getElementById(`pestel-w${i}`).value) || 0;
+                let v = parseFloat(document.getElementById(`pestel-v${i}`).value) || 0;
+                let res = w * v;
+                document.getElementById(`pestel-r${i}`).innerText = res.toFixed(2);
+                pestelTot += res;
+                pestelWTot += w;
+            }
+            document.getElementById('pestel-w-tot').innerText = pestelWTot.toFixed(2);
+            document.getElementById('pestel-tot').innerText = pestelTot.toFixed(2);
+            
+            // PESTEL Automatic Interpretation
+            let pestelBox = document.getElementById('interp-pestel');
+            if(pestelTot >= 3.5) {
+                pestelBox.innerHTML = `<strong>Interpretación Estratégica PESTEL (${pestelTot.toFixed(2)}):</strong> El resultado es alto debido a tendencias de consumo favorables y desarrollo técnico. Esto genera una estrategia de expansión masiva, lo que significa estabilidad operacional para Volt Ecuador frente a variables del entorno.`;
+            } else {
+                pestelBox.innerHTML = `<strong>Interpretación Estratégica PESTEL (${pestelTot.toFixed(2)}):</strong> El resultado muestra un entorno macro moderado o restrictivo. Se genera una estrategia de contención regulatoria, lo que significa que la empresa debe vigilar de cerca las barreras impositivas y legales.`;
+            }
+
+            // 2. Porter Calculations
+            let porterTot = 0;
+            for(let i=1; i<=5; i++) {
+                let w = parseFloat(document.getElementById(`porter-w${i}`).value) || 0;
+                let v = parseFloat(document.getElementById(`porter-v${i}`).value) || 0;
+                let res = w * v;
+                document.getElementById(`porter-r${i}`).innerText = res.toFixed(2);
+                porterTot += res;
+            }
+            document.getElementById('porter-tot').innerText = porterTot.toFixed(2);
+            
+            // Porter Automatic Interpretation
+            let porterBox = document.getElementById('interp-porter');
+            if(porterTot >= 3.5) {
+                porterBox.innerHTML = `<strong>Interpretación Estratégica de Porter (${porterTot.toFixed(2)}):</strong> El resultado refleja una severidad de amenaza alta por guerra de precios de rivales transnacionales. Genera una estrategia de blindaje de costos unitarios, lo que significa que la empresa depende críticamente del canal tradicional de alta rotación para subsistir.`;
+            } else {
+                porterBox.innerHTML = `<strong>Interpretación Estratégica de Porter (${porterTot.toFixed(2)}):</strong> La presión competitiva del sector es manejable. Genera una estrategia de diferenciación de marca, lo que significa que la estructura puede permitirse buscar nichos con mejores márgenes unitarios.`;
+            }
+
+            // 3. FODA Interpretations Sync
+            let f1 = parseFloat(document.getElementById('foda-f1').value) || 0;
+            let a1 = parseFloat(document.getElementById('foda-a1').value) || 0;
+            let fodaBox = document.getElementById('interp-foda');
+            fodaBox.innerHTML = `<strong>Interpretación del Entorno Operativo FODA:</strong> Las fortalezas analizadas impactan directamente en las decisiones de la firma. Una fortaleza F1 de ${f1} puntos amortigua el riesgo de la amenaza impositiva A1 de ${a1} puntos. Esto implica que la empresa posee las herramientas internas clave para contrarrestar los choques externos de la economía ecuatoriana.`;
+
+            // 4. FODA Cruzado Interpretation
+            let fcBox = document.getElementById('interp-fodacruzado');
+            fcBox.innerHTML = `<strong>Interpretación Estratégica FODA Cruzado:</strong> El entrelazamiento de dimensiones genera tácticas FO/DO/FA/DA vinculantes. Las estrategias FO buscan maximizar la eficiencia en distribución, mientras que las tácticas DA mitigan la dependencia de materias primas plásticas frente a incrementos en costes logísticos terrestres.`;
+
+            // 5. EFI Calculations
+            let efiTot = 0;
+            for(let i=1; i<=4; i++) {
+                let w = parseFloat(document.getElementById(`efi-w${i}`).value) || 0;
+                let c = parseFloat(document.getElementById(`efi-c${i}`).value) || 0;
+                let res = w * c;
+                document.getElementById(`efi-r${i}`).innerText = res.toFixed(2);
+                efiTot += res;
+            }
+            document.getElementById('efi-tot').innerText = efiTot.toFixed(2);
+
+            // 6. EFE Calculations
+            let efeTot = 0;
+            for(let i=1; i<=4; i++) {
+                let w = parseFloat(document.getElementById(`efe-w${i}`).value) || 0;
+                let c = parseFloat(document.getElementById(`efe-c${i}`).value) || 0;
+                let res = w * c;
+                document.getElementById(`efe-r${i}`).innerText = res.toFixed(2);
+                efeTot += res;
+            }
+            document.getElementById('efe-tot').innerText = efeTot.toFixed(2);
+            
+            document.getElementById('interp-efiefe').innerHTML = `<strong>Interpretación de Balances de Factores (EFI/EFE):</strong> El índice interno EFI (${efiTot.toFixed(2)}) confrontado al externo EFE (${efeTot.toFixed(2)}) demuestra la resiliencia estructural de Volt. Genera planes de acción orientados a capitalizar canales B2B, lo que significa un aprovechamiento óptimo de las oportunidades actuales.`;
+
+            // 7. IE Positioning Sinc
+            document.getElementById('ie-x-val').innerText = efiTot.toFixed(2);
+            document.getElementById('ie-y-val').innerText = efeTot.toFixed(2);
+            let ieStratText = "RETENER Y MANTENER";
+            if(efiTot >= 3.0 && efeTot >= 3.0) ieStratText = "CRECER Y CONSTRUIR";
+            if(efiTot < 2.0 || efeTot < 2.0) ieStratText = "COSECHAR O DESINVERTIR";
+            document.getElementById('ie-strat-text').innerText = ieStratText;
+            
+            document.getElementById('interp-ie').innerHTML = `<strong>Interpretación Estratégica de Matriz IE:</strong> La empresa cae en una posición de <strong>${ieStratText}</strong> debido a las puntuaciones combinadas de control de negocio. Significa que Volt Ecuador debe priorizar la estabilidad financiera corporativa y evitar sobreextensiones de inventario no controladas.`;
+
+            // 8. PGEA Vector calculation
+            let ff = parseFloat(document.getElementById('pgea-ff').value) || 0;
+            let vc = parseFloat(document.getElementById('pgea-vc').value) || 0;
+            let ee = parseFloat(document.getElementById('pgea-ee').value) || 0;
+            let fi = parseFloat(document.getElementById('pgea-fi').value) || 0;
+            let pgeaX = vc + fi;
+            let pgeaY = ff + ee;
+            document.getElementById('pgea-x').innerText = pgeaX.toFixed(2);
+            document.getElementById('pgea-y').innerText = pgeaY.toFixed(2);
+            let profile = "CONSERVADOR";
+            if(pgeaX >= 0 && pgeaY >= 0) profile = "AGRESIVO";
+            if(pgeaX < 0 && pgeaY >= 0) profile = "COMPETITIVO";
+            if(pgeaX < 0 && pgeaY < 0) profile = "DEFENSIVO";
+            document.getElementById('pgea-profile').innerText = profile;
+            
+            let pgeaBox = document.getElementById('interp-pgea');
+            pgeaBox.innerHTML = `<strong>Interpretación Estratégica de Matriz PGEA:</strong> El cuadrante resultante es <strong>${profile}</strong> (Coordenadas X:${pgeaX.toFixed(2)}, Y:${pgeaY.toFixed(2)}). Esto se debe a que la fortaleza sectorial de la marca supera el impacto de la inestabilidad económica externa. Genera estrategias de penetración masiva de mercado, lo que significa que la organización debe expandir agresivamente su capilaridad comercial.`;
+
+            // 9. McKinsey Sector evaluation
+            let mckA = parseFloat(document.getElementById('mck-atractivo').value) || 0;
+            let mckF = parseFloat(document.getElementById('mck-fuerza').value) || 0;
+            let mckOut = "ZONA MEDIA / SELECTIVA";
+            if(mckA >= 4.0 && mckF >= 3.5) mckOut = "INVERTIR / CRECER MAXIMIZADO";
+            if(mckA < 2.5 && mckF < 2.5) mckOut = "DESINVERSIÓN COMPLETA";
+            document.getElementById('mck-output').innerText = mckOut;
+            
+            document.getElementById('interp-mckinsey').innerHTML = `<strong>Interpretación Estratégica McKinsey-GE:</strong> La posición determinada es <strong>${mckOut}</strong>. Esto ocurre porque el mercado ecuatoriano de energizantes mantiene un alto dinamismo (Atractivo: ${mckA}) y la capacidad instalada de Volt es robusta (Fuerza: ${mckF}). Significa que el negocio debe priorizar la inversión de capital en esta unidad estratégica de negocio.`;
+
+            // 10. MPC
+            let mpcTot1 = 0; let mpcTot2 = 0;
+            for(let i=1; i<=3; i++) {
+                let w = parseFloat(document.getElementById(`mpc-w${i}`).value) || 0;
+                let v1 = parseFloat(document.getElementById(`mpc-v${i}`).value) || 0;
+                let v2 = parseFloat(document.getElementById(`mpc-ra${i}`).value) || 0;
+                document.getElementById(`mpc-r${i}`).innerText = (w*v1).toFixed(2);
+                document.getElementById(`mpc-rat${i}`).innerText = (w*v2).toFixed(2);
+                mpcTot1 += (w*v1); mpcTot2 += (w*v2);
+            }
+            document.getElementById('mpc-tot1').innerText = mpcTot1.toFixed(2);
+            document.getElementById('mpc-tot2').innerText = mpcTot2.toFixed(2);
+            
+            document.getElementById('interp-mpc').innerHTML = `<strong>Interpretación Estratégica de MPC:</strong> El balance comparativo sitúa a Volt en un score de ${mpcTot1.toFixed(2)} frente al ${mpcTot2.toFixed(2)} del rival clave. El resultado obedece a las asimetrías en presupuestos de marketing masivo. Genera la necesidad de optimizar el trade marketing directo en el punto de venta minorista.`;
+
+            // 11. MCPE
+            let mcpeW1 = parseFloat(document.getElementById('mcpe-w1').value) || 0;
+            let mcpeW2 = parseFloat(document.getElementById('mcpe-w2').value) || 0;
+            let pa1 = parseFloat(document.getElementById('mcpe-pa1').value) || 0;
+            let pa2 = parseFloat(document.getElementById('mcpe-pa2').value) || 0;
+            let pb1 = parseFloat(document.getElementById('mcpe-pb1').value) || 0;
+            let pb2 = parseFloat(document.getElementById('mcpe-pb2').value) || 0;
+            
+            let strat1_tot = (mcpeW1 * pa1) + (mcpeW2 * pb1);
+            let strat2_tot = (mcpeW1 * pa2) + (mcpeW2 * pb2);
+            
+            document.getElementById('mcpe-pt1').innerText = (mcpeW1 * pa1).toFixed(2);
+            document.getElementById('mcpe-pt2').innerText = (mcpeW1 * pa2).toFixed(2);
+            document.getElementById('mcpe-pt3').innerText = (mcpeW2 * pb1).toFixed(2);
+            document.getElementById('mcpe-pt4').innerText = (mcpeW2 * pb2).toFixed(2);
+            document.getElementById('mcpe-tot1').innerText = strat1_tot.toFixed(2);
+            document.getElementById('mcpe-tot2').innerText = strat2_tot.toFixed(2);
+            
+            let bestStrat = strat1_tot >= strat2_tot ? "Estrategia 1 (Optimización Logística)" : "Estrategia 2 (Enfoque Impositivo)";
+            document.getElementById('interp-mcpe').innerHTML = `<strong>Interpretación Estratégica MCPE:</strong> El análisis objetivo demuestra que la alternativa con mayor viabilidad y tracción es la <strong>${bestStrat}</strong>. Esta puntuación indica que las acciones operativas inmediatas deben concentrarse en remover ineficiencias de distribución física.`;
+
+            // 12. Cadena de Valor Interpretation Sync
+            document.getElementById('interp-cadenavalor').innerHTML = `<strong>Interpretación Estratégica Cadena de Valor:</strong> Los procesos de soporte tecnológico garantizan el correcto funcionamiento de la logística interna de soplado y envasado PET. Esto significa estabilidad en el costo unitario final entregado al canal minorista.`;
+
+            // Semaphores & KPIs UI Logic Independent Sinc
+            updateSemaphoreUI('kpi-eficiencia', 'sem-eficiencia');
+            updateSemaphoreUI('kpi-retail', 'sem-retail');
+            updateSemaphoreUI('kpi-margen', 'sem-margen');
+            updateSemaphoreUI('kpi-retencion', 'sem-retencion');
+
+            // 13. GENERATE ROBUST DYNAMIC REPORT (Pestaña Conclusiones)
+            generateExecutiveReport(efiTot, efeTot, pgeaX, pgeaY, mckOut, pestelTot, porterTot);
+
+            // Fire Alerts / Pops functional notifications
+            if(notificationLabel) {
+                notifyChange('Modificación Detectada', `${notificationLabel} actualizado.`);
+                notifyChange('Recálculo de Matriz', 'Lógica matemática de soporte sincronizada.');
+                notifyChange('Semáforo Estratégico', 'Estado de salud KPI analizado y actualizado.');
+            }
+        }
+
+        function updateSemaphoreUI(inputId, semId) {
+            const val = parseFloat(document.getElementById(inputId).value) || 0;
+            const sem = document.getElementById(semId);
+            sem.className = 'semaphore ';
+            if(val >= 90) { sem.classList.add('green'); sem.innerText = 'Verde (Óptimo)'; }
+            else if(val >= 70) { sem.classList.add('yellow'); sem.innerText = 'Amarillo (Prevención)'; }
+            else { sem.classList.add('red'); sem.innerText = 'Rojo (Crítico)'; }
+        }
+
+        function generateExecutiveReport(efi, efe, pgeaX, pgeaY, mck, pestel, porter) {
+            const r = document.getElementById('executive-dynamic-report');
+            const recBox = document.getElementById('dynamic-recommendation-box');
+            
+            // Core KPIs variables fetch
+            let efOps = parseFloat(document.getElementById('kpi-eficiencia').value) || 0;
+            let rtCh = parseFloat(document.getElementById('kpi-retail').value) || 0;
+            let mgNt = parseFloat(document.getElementById('kpi-margen').value) || 0;
+            let rtIn = parseFloat(document.getElementById('kpi-retencion').value) || 0;
+
+            let statusGeneral = "ESTABLE CON ALERTAS LOCALIZADAS";
+            if(efOps >= 85 && mgNt >= 85 && rtCh >= 75) statusGeneral = "POSTURA COMPETITIVA FUERTE Y EXPANSIVA";
+            if(efOps < 70 || rtIn < 70) statusGeneral = "SITUACIÓN DE VULNERABILIDAD OPERATIVA GENERAL";
+
+            let txt = `<strong>ESTADO GENERAL DE VOLT ECUADOR: <span style="color:var(--accent); font-weight:700;">${statusGeneral}</span></strong><br><br>`;
+            txt += `Al evaluar el espectro total del sistema gerencial interconectado, la organización reporta un balance de fuerzas internas (EFI: <strong>${efi.toFixed(2)}</strong>) robusto frente a las demandas y amenazas captadas en el análisis externo (EFE: <strong>${efe.toFixed(2)}</strong>). El macroentorno medido por PESTEL fija un coeficiente de <strong>${pestel.toFixed(2)}</strong>, confirmando que las oportunidades sociales de la categoría compensan la presión de la matriz Porter (Fuerza de Amenaza: <strong>${porter.toFixed(2)}</strong>).<br><br>`;
+            
+            txt += `<strong>Métricas de Control de Desempeño (KPIs actuales):</strong><br>`;
+            txt += `• Eficiencia de Operaciones: <strong>${efOps}%</strong> | • Cobertura en Retail: <strong>${rtCh}%</strong> | • Margen Comercial: <strong>${mgNt}%</strong> | • Índice de Retención: <strong>${rtIn}%</strong>.<br><br>`;
+            
+            txt += `El vector PGEA se consolida en la posición X: <strong>${pgeaX.toFixed(2)}</strong>, Y: <strong>${pgeaY.toFixed(2)}</strong>. Esto valida un marco conceptual coherente con la matriz McKinsey-GE, cuya recomendación imperativa para Volt Ecuador dicta: <em>"${mck}"</em>.`;
+            
+            r.innerHTML = txt;
+
+            // Tailored strategic recommendation text block
+            let recText = "";
+            if (statusGeneral === "POSTURA COMPETITIVA FUERTE Y EXPANSIVA") {
+                recText = "<strong>Recomendación del Gabinete Consultor:</strong> Mantener el despliegue del presupuesto maestro del POA asignado a las rutas de la Costa y acelerar la plataforma digital B2B. La solvencia de los KPIs actuales permite absorber los costes de adquisición de clientes tradicionales sin comprometer el flujo neto trimestral.";
+            } else if (statusGeneral === "SITUACIÓN DE VULNERABILIDAD OPERATIVA GENERAL") {
+                recText = "<strong>Recomendación del Gabinete Consultor:</strong> ¡Alerta del Sistema! Se requiere una reestructuración presupuestaria en el POA. Se deben congelar las inversiones de marca secundaria y enfocar todos los recursos financieros en mejorar la eficiencia operativa en planta de envasado para mitigar pérdidas de margen.";
+            } else {
+                recText = "<strong>Recomendación del Gabinete Consultor:</strong> Postura de consolidación. Se recomienda ejecutar las actividades de mantenimiento preventivo calendarizadas en el POA y monitorear el comportamiento de compra del canal tradicional minorista antes de incrementar la producción industrial.";
+            }
+            recBox.innerHTML = recText;
+        }
+
+        // Init simulation engine and build elements
+        document.addEventListener('DOMContentLoaded', () => {
+            renderPOA();
+            recalculateAll();
+            lucide.createIcons();
+        });
+    </script>
+</body>
+</html>
